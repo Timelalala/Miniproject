@@ -1,0 +1,14 @@
+﻿@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  font-family: "Segoe UI", "Noto Sans Thai", sans-serif;
+  color: #14213d;
+  background: radial-gradient(circle at 10% 0%, #ffe9c6 0%, #f5f8ff 45%, #ecf1ff 100%);
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}

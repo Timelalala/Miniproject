@@ -1,0 +1,20 @@
+﻿{
+  "name": "accident-dashboard-backend",
+  "version": "1.0.0",
+  "description": "Backend API for accident dashboard, SQLite ETL, and model training",
+  "main": "src/server.js",
+  "type": "commonjs",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "node src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "csv-parse": "^5.6.0",
+    "dayjs": "^1.11.13",
+    "express": "^4.21.2",
+    "sqlite": "^5.1.1",
+    "sqlite3": "^5.1.7",
+    "xlsx": "^0.18.5"
+  }
+}
