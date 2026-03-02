@@ -29,25 +29,35 @@ export default function App() {
   const [overview, setOverview] = useState(null);
   const [trend, setTrend] = useState([]);
   const [model, setModel] = useState(null);
+  const [prediction, setPrediction] = useState(null);
   const [error, setError] = useState('');
 
   const loadDashboard = async () => {
     setLoading(true);
     setError('');
-    try {
-      const [ovRes, trendRes, modelRes] = await Promise.all([
-        api.get('/overview'),
-        api.get('/daily-trend?limit=90'),
-        api.get('/model/latest'),
-      ]);
-      setOverview(ovRes.data);
-      setTrend(trendRes.data.rows || []);
-      setModel(modelRes.data.model || null);
-    } catch (err) {
-      setError(err.response?.data?.error || err.message);
-    } finally {
-      setLoading(false);
+    const results = await Promise.allSettled([
+      api.get('/overview'),
+      api.get('/daily-trend?limit=90'),
+      api.get('/model/latest'),
+      api.get('/model/predict'),
+    ]);
+
+    const [ovRes, trendRes, modelRes, predictRes] = results;
+
+    if (ovRes.status === 'fulfilled') setOverview(ovRes.value.data);
+    if (trendRes.status === 'fulfilled') setTrend(trendRes.value.data.rows || []);
+    if (modelRes.status === 'fulfilled') setModel(modelRes.value.data.model || null);
+    if (predictRes.status === 'fulfilled') {
+      setPrediction(predictRes.value.data.prediction || null);
+    } else {
+      setPrediction(null);
     }
+
+    const hardError = [ovRes, trendRes].find((r) => r.status === 'rejected');
+    if (hardError) {
+      setError(hardError.reason?.response?.data?.error || hardError.reason?.message || 'Failed to load dashboard');
+    }
+    setLoading(false);
   };
 
   useEffect(() => {
@@ -118,9 +128,9 @@ export default function App() {
           value={overview?.summary?.avgAge ? Number(overview.summary.avgAge).toFixed(2) : '-'}
         />
         <Card
-          title="Model R²"
-          value={model?.metrics?.r2 !== undefined ? Number(model.metrics.r2).toFixed(3) : 'Not trained'}
-          hint={model ? `MAE ${Number(model.metrics.mae).toFixed(3)} | RMSE ${Number(model.metrics.rmse).toFixed(3)}` : ''}
+          title="Predict"
+          value={prediction ? Number(prediction.predictedAccidents).toFixed(2) : 'Predict'}
+          hint={prediction ? `Prediction date ${prediction.date}` : 'กด Train Model เพื่อสร้าง prediction'}
         />
       </section>
 

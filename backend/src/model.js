@@ -81,12 +81,20 @@ async function buildTrainingSet(db) {
   }
 
   const weatherMap = new Map(weatherRows.map((r) => [r.date, r]));
+  const weatherFallback = weatherRows.length
+    ? {
+        temp: weatherRows.reduce((s, r) => s + Number(r.temp ?? 0), 0) / weatherRows.length,
+        rain: weatherRows.reduce((s, r) => s + Number(r.rain ?? 0), 0) / weatherRows.length,
+        wind: weatherRows.reduce((s, r) => s + Number(r.wind ?? 0), 0) / weatherRows.length,
+      }
+    : { temp: 0, rain: 0, wind: 0 };
   const X = [];
   const y = [];
+  let exactMatchCount = 0;
 
   for (const row of dailyRows) {
-    const w = weatherMap.get(row.date);
-    if (!w) continue;
+    const w = weatherMap.get(row.date) || weatherFallback;
+    if (weatherMap.has(row.date)) exactMatchCount += 1;
     const year = dayjs(row.date).year();
     const behaviorScore = behaviorMap.get(year) ?? globalBehavior;
 
@@ -99,12 +107,22 @@ async function buildTrainingSet(db) {
     y.push(Number(row.accident_count ?? 0));
   }
 
-  return { X, y, featureNames: ['temp_avg', 'rain_avg', 'wind_kmh_avg', 'behavior_score'] };
+  return {
+    X,
+    y,
+    featureNames: ['temp_avg', 'rain_avg', 'wind_kmh_avg', 'behavior_score'],
+    trainingInfo: {
+      dailyRows: dailyRows.length,
+      weatherDays: weatherRows.length,
+      exactMatchCount,
+      usedWeatherFallback: exactMatchCount < 2,
+    },
+  };
 }
 
 async function trainAndPersistModel() {
   const db = await getDb();
-  const { X, y, featureNames } = await buildTrainingSet(db);
+  const { X, y, featureNames, trainingInfo } = await buildTrainingSet(db);
 
   if (X.length < 2) {
     throw new Error('Not enough matched daily records to train model. Load more weather/daily data first.');
@@ -129,6 +147,7 @@ async function trainAndPersistModel() {
     bias: model.bias,
     weights: model.weights,
     metrics,
+    trainingInfo,
   };
 }
 
@@ -151,4 +170,52 @@ async function getLatestModel() {
   };
 }
 
-module.exports = { trainAndPersistModel, getLatestModel };
+function dotProduct(weights, features) {
+  return weights.reduce((sum, w, i) => sum + w * (features[i] ?? 0), 0);
+}
+
+async function getLatestPrediction() {
+  const db = await getDb();
+  const model = await getLatestModel();
+  if (!model) return null;
+
+  const latestWeather = await db.get(`
+    SELECT substr(date_time,1,10) AS date,
+           AVG(temp_c) AS temp,
+           AVG(rain_total) AS rain,
+           AVG(wind_kmh) AS wind
+    FROM weather_hourly
+    GROUP BY substr(date_time,1,10)
+    ORDER BY date DESC
+    LIMIT 1
+  `);
+
+  if (!latestWeather) return null;
+
+  const yearAd = dayjs(latestWeather.date).year();
+  const behaviorForYear = await db.get(
+    'SELECT AVG(percent_value) AS score FROM behavior WHERE year_be = ?',
+    yearAd + 543
+  );
+  const behaviorGlobal = await db.get('SELECT AVG(percent_value) AS score FROM behavior');
+
+  const behaviorScore = Number(behaviorForYear?.score ?? behaviorGlobal?.score ?? 0.5);
+  const features = [
+    Number(latestWeather.temp ?? 0),
+    Number(latestWeather.rain ?? 0),
+    Number(latestWeather.wind ?? 0),
+    behaviorScore,
+  ];
+
+  const rawPrediction = model.bias + dotProduct(model.weights, features);
+  const predictedAccidents = Math.max(0, rawPrediction);
+
+  return {
+    date: latestWeather.date,
+    predictedAccidents,
+    featureNames: model.featureNames,
+    features,
+  };
+}
+
+module.exports = { trainAndPersistModel, getLatestModel, getLatestPrediction };

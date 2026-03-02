@@ -11,6 +11,22 @@ const MAX_PORT_TRIES = 10;
 app.use(cors());
 app.use(express.json());
 
+app.get('/api', (_req, res) => {
+  res.json({
+    ok: true,
+    message: 'Accident dashboard API',
+    endpoints: [
+      'GET /api/health',
+      'GET /api/overview',
+      'GET /api/daily-trend?limit=90',
+      'POST /api/load-data',
+      'POST /api/train',
+      'GET /api/model/latest',
+      'GET /api/model/predict',
+    ],
+  });
+});
+
 app.use('/api', apiRoutes);
 app.use(notFound);
 app.use(errorHandler);

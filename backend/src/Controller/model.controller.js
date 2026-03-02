@@ -10,4 +10,9 @@ async function latest(_req, res) {
   res.json(data);
 }
 
-module.exports = { train, latest };
+async function predict(_req, res) {
+  const data = await modelService.predict();
+  res.json(data);
+}
+
+module.exports = { train, latest, predict };

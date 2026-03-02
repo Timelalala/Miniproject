@@ -10,4 +10,9 @@ async function latest() {
   return { ok: true, model };
 }
 
-module.exports = { train, latest };
+async function predict() {
+  const prediction = await modelModel.getPrediction();
+  return { ok: true, prediction };
+}
+
+module.exports = { train, latest, predict };

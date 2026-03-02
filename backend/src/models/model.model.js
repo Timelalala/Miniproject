@@ -1,4 +1,4 @@
-﻿const { trainAndPersistModel, getLatestModel } = require('../model');
+﻿const { trainAndPersistModel, getLatestModel, getLatestPrediction } = require('../model');
 
 async function trainModel() {
   return trainAndPersistModel();
@@ -8,4 +8,8 @@ async function getLatestTrainedModel() {
   return getLatestModel();
 }
 
-module.exports = { trainModel, getLatestTrainedModel };
+async function getPrediction() {
+  return getLatestPrediction();
+}
+
+module.exports = { trainModel, getLatestTrainedModel, getPrediction };
